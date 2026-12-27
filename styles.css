@@ -596,8 +596,8 @@ button {
 /* Segmented Control */
 .segmented-control {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   background: #0b1120;
   padding: 5px;
   border-radius: var(--radius-md);
@@ -605,7 +605,7 @@ button {
 }
 
 .seg-btn {
-  padding: 9px 6px;
+  padding: 9px 4px;
   border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
