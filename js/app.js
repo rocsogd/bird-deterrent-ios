@@ -7,8 +7,15 @@ const STORAGE_KEY = 'bird_deterrent_settings_v1';
 const HOLD_UNLOCK_MS = 1500;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 52; // ~326.73
 
+const BUILT_IN_REAL_AUDIO = [
+  { id: 'builtin_peregrine', name: '遊隼真實叫聲', url: './audio/peregrine-falcon.mp3', maxPlaySec: 4.0 },
+  { id: 'builtin_black_kite', name: '香港麻鷹真實叫聲', url: './audio/black-kite.mp3', maxPlaySec: 4.0 },
+  { id: 'builtin_red_tailed', name: '紅尾鵟真實尖嘯', url: './audio/red-tailed-hawk.mp3', maxPlaySec: 3.5 },
+];
+
 const MODE_ORDER = [
   SOUND_MODES.SMART,
+  SOUND_MODES.REAL_RAPTOR,
   SOUND_MODES.WING_CLAP,
   SOUND_MODES.SHOCK_CRACK,
   SOUND_MODES.RAPTOR,
@@ -76,6 +83,7 @@ class BirdDeterrentApp {
     this.customStore = new CustomAudioStore();
     this.customClipRecords = [];
     this.customClipsSynced = false;
+    this.builtInLoadPromise = null;
 
     this.manualBurstCount = 0;
     this.isFiring = false;
@@ -154,6 +162,7 @@ class BirdDeterrentApp {
       importClipInput: document.getElementById('importClipInput'),
       customAudioHint: document.getElementById('customAudioHint'),
       customClipList: document.getElementById('customClipList'),
+      builtInClipChips: document.getElementById('builtInClipChips'),
 
       dimOverlay: document.getElementById('dimOverlay'),
       dimStatusDot: document.getElementById('dimStatusDot'),
@@ -174,12 +183,45 @@ class BirdDeterrentApp {
       this.engine.setContext(ctx);
       this.engine.setVolume(this.settings.volume / 100);
       this.engine.setWindowBoost(this.settings.windowBoost);
+      this.ensureBuiltInAudioLoaded(ctx);
       if (!this.customClipsSynced) {
         this.customClipsSynced = true;
         this.syncCustomClipsToEngine();
       }
     }
     return ctx;
+  }
+
+  ensureBuiltInAudioLoaded(ctx) {
+    if (!ctx || this.builtInLoadPromise) {
+      return this.builtInLoadPromise;
+    }
+    this.builtInLoadPromise = (async () => {
+      const loaded = [];
+      for (const item of BUILT_IN_REAL_AUDIO) {
+        try {
+          const resp = await fetch(item.url);
+          if (!resp.ok) continue;
+          const arrayBuf = await resp.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+          if (decoded) {
+            loaded.push({
+              id: item.id,
+              name: item.name,
+              maxPlaySec: item.maxPlaySec,
+              buffer: decoded,
+            });
+          }
+        } catch {
+          // Ignore individual fetch/decode failures
+        }
+      }
+      if (loaded.length > 0) {
+        this.engine.setBuiltInClips(loaded);
+      }
+      return loaded;
+    })();
+    return this.builtInLoadPromise;
   }
 
   renderModeCards() {
@@ -364,6 +406,24 @@ class BirdDeterrentApp {
     if (this.el.customClipList) {
       this.el.customClipList.addEventListener('click', (event) => this.handleClipListClick(event));
     }
+    if (this.el.builtInClipChips) {
+      this.el.builtInClipChips.addEventListener('click', async (event) => {
+        const btn = event.target.closest('button[data-builtin]');
+        if (!btn) return;
+        const clipId = btn.dataset.builtin;
+        const ctx = this.unlockAudioSync();
+        if (this.engine.getBuiltInClips().length === 0 && ctx) {
+          this.showBanner('正在載入真實猛禽錄音…', 1200);
+          await this.ensureBuiltInAudioLoaded(ctx);
+        }
+        const res = this.engine.playBuiltInClip(clipId, { randomize: false, intensity: 1 });
+        if (res.durationMs > 0) {
+          this.manualBurstCount += 1;
+          this.showBurstFeedback(SOUND_MODES.REAL_RAPTOR, res.durationMs, res.clipName);
+          this.updateTelemetry(this.scheduler.getState());
+        }
+      });
+    }
 
     // Interval presets
     this.el.presetGroup.addEventListener('click', (event) => {
@@ -453,10 +513,12 @@ class BirdDeterrentApp {
   }
 
   handleScheduledTrigger(resolvedMode, state) {
-    // In smart mode, pass 'smart' to engine when custom clips exist so real audio mixes in;
-    // otherwise play scheduler's non-repeating resolvedMode directly.
+    // In smart mode, delegate to engine so built-in & custom real recordings mix in cleanly;
+    // in real_raptor mode, play built-in real recordings directly.
+    const hasRealAudio =
+      this.engine.getBuiltInClips().length > 0 || this.engine.getCustomClips().length > 0;
     const modeToPlay =
-      state.mode === SOUND_MODES.SMART && this.engine.getCustomClips().length > 0
+      state.mode === SOUND_MODES.SMART && hasRealAudio
         ? SOUND_MODES.SMART
         : resolvedMode;
     const result = this.engine.playMode(modeToPlay, {
@@ -487,7 +549,9 @@ class BirdDeterrentApp {
     const meta = MODE_META[resolvedMode];
     const modeName = resolvedMode === 'custom'
       ? `真實音檔：${clipName || '自訂音效'}`
-      : (meta ? meta.name : resolvedMode);
+      : resolvedMode === SOUND_MODES.REAL_RAPTOR && clipName
+        ? `真實原聲：${clipName}`
+        : (meta ? meta.name : resolvedMode);
     const displayMs = Math.max(700, Number(durationMs) || 900);
 
     this.el.manualBurstBtn.classList.add('is-firing');

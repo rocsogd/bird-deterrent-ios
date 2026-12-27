@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bird-deterrent-v4';
+const CACHE_NAME = 'bird-deterrent-v5';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -10,6 +10,9 @@ const APP_SHELL_ASSETS = [
   './js/sound-engine.js',
   './js/scheduler.js',
   './js/custom-audio.js',
+  './audio/peregrine-falcon.mp3',
+  './audio/black-kite.mp3',
+  './audio/red-tailed-hawk.mp3',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

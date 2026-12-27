@@ -10,6 +10,7 @@
 
 export const SOUND_MODES = {
   SMART: 'smart',
+  REAL_RAPTOR: 'real_raptor',
   WING_CLAP: 'wing_clap',
   SHOCK_CRACK: 'shock_crack',
   RAPTOR: 'raptor',
@@ -22,9 +23,17 @@ export const MODE_META = {
   [SOUND_MODES.SMART]: {
     id: SOUND_MODES.SMART,
     name: '智能破免疫（推薦）',
-    subtitle: '自動混播拍翼驚飛、爆響衝擊、猛禽與自訂真實音檔，並隨機變調連擊，徹底打破白鴿免疫',
-    freqLabel: '0.6–5.4 kHz（全頻混播）',
-    effective: '最強綜合：涵蓋穿窗低中頻衝擊＋生物本能警報＋真實音檔混播',
+    subtitle: '自動混播真實猛禽原聲（遊隼／麻鷹／紅尾鵟）、拍翼驚飛、爆響衝擊與自訂錄音，徹底打破白鴿免疫',
+    freqLabel: '真實原聲＋全頻混播',
+    effective: '最強綜合：真實天敵錄音＋穿窗低中頻衝擊＋防適應輪播',
+    warning: '',
+  },
+  [SOUND_MODES.REAL_RAPTOR]: {
+    id: SOUND_MODES.REAL_RAPTOR,
+    name: '真實猛禽原聲（3款輪播）',
+    subtitle: '直接輪播內置真實自然錄音：香港頭號白鴿天敵「遊隼」、本地「麻鷹」及「紅尾鵟」原聲尖嘯',
+    freqLabel: '真實 MP3 錄音（無電子味）',
+    effective: '極高：100% 真實天敵叫聲，經過穿窗響度強化與微幅變速防適應',
     warning: '',
   },
   [SOUND_MODES.WING_CLAP]: {
@@ -161,6 +170,8 @@ export class BirdDeterrentEngine {
     this._windowBoost = true;
     this._activeVoices = new Set();
     this._lastSmartMode = null;
+    this._builtInClips = [];
+    this._lastBuiltInClipId = null;
     this._customClips = [];
     this._lastCustomClipId = null;
 
@@ -279,6 +290,26 @@ export class BirdDeterrentEngine {
     return this._windowBoost;
   }
 
+  setBuiltInClips(clips) {
+    if (!Array.isArray(clips)) {
+      this._builtInClips = [];
+      return;
+    }
+    this._builtInClips = clips.filter((c) => c && c.id && c.buffer);
+  }
+
+  getBuiltInClips() {
+    return this._builtInClips.slice();
+  }
+
+  playBuiltInClip(clipId, { randomize = true, intensity = 1 } = {}) {
+    const clip = this._builtInClips.find((c) => c.id === clipId);
+    if (!clip) {
+      return { mode: SOUND_MODES.REAL_RAPTOR, clipName: '', durationMs: 0 };
+    }
+    return this._playAudioBufferClip(clip, SOUND_MODES.REAL_RAPTOR, { randomize, intensity });
+  }
+
   setCustomClips(clips) {
     if (!Array.isArray(clips)) {
       this._customClips = [];
@@ -293,8 +324,15 @@ export class BirdDeterrentEngine {
 
   playCustomClip(clipId, { randomize = true, intensity = 1 } = {}) {
     const clip = this._customClips.find((c) => c.id === clipId);
+    if (!clip) {
+      return { mode: 'custom', clipName: '', durationMs: 0 };
+    }
+    return this._playAudioBufferClip(clip, 'custom', { randomize, intensity });
+  }
+
+  _playAudioBufferClip(clip, modeTag, { randomize = true, intensity = 1 } = {}) {
     if (!clip || !this._ctx || typeof this._ctx.createBufferSource !== 'function') {
-      return { mode: 'custom', clipName: clip?.name || '', durationMs: 0 };
+      return { mode: modeTag, clipName: clip?.name || '', durationMs: 0 };
     }
 
     if (this._ctx.state === 'suspended' && typeof this._ctx.resume === 'function') {
@@ -312,7 +350,7 @@ export class BirdDeterrentEngine {
     const src = ctx.createBufferSource();
     src.buffer = clip.buffer;
 
-    const rate = randomize ? 1 + (Math.random() * 2 - 1) * 0.06 : 1;
+    const rate = randomize ? 1 + (Math.random() * 2 - 1) * 0.045 : 1;
     if (src.playbackRate) {
       setParamValueAtTime(src.playbackRate, rate, now);
     }
@@ -322,16 +360,17 @@ export class BirdDeterrentEngine {
     src.connect(voiceGain);
     voiceGain.connect(this._voiceBus || this._masterGain);
 
-    const rawDur = Number(clip.buffer.duration) || 1.2;
-    const playDur = Math.min(8, rawDur / rate);
+    const rawDur = Number(clip.buffer.duration) || 1.5;
+    const maxPlaySec = Number(clip.maxPlaySec) > 0 ? Number(clip.maxPlaySec) : 4.2;
+    const playDur = Math.min(maxPlaySec, rawDur / rate);
     src.start(now);
     src.stop(now + playDur + 0.02);
 
     this._registerVoice(voiceGain, [src]);
     return {
-      mode: 'custom',
+      mode: modeTag,
       clipId: clip.id,
-      clipName: clip.name || '自訂真實音效',
+      clipName: clip.name || '真實猛禽原聲',
       durationMs: Math.round(playDur * 1000),
     };
   }
@@ -362,16 +401,40 @@ export class BirdDeterrentEngine {
     let resolvedMode = mode;
     let isSmart = false;
 
-    if (mode === SOUND_MODES.SMART) {
+    if (mode === SOUND_MODES.REAL_RAPTOR) {
+      if (this._builtInClips.length > 0) {
+        const pool = this._builtInClips.length > 1
+          ? this._builtInClips.filter((c) => c.id !== this._lastBuiltInClipId)
+          : this._builtInClips;
+        const chosen = pool[Math.floor(Math.random() * pool.length)] || this._builtInClips[0];
+        this._lastBuiltInClipId = chosen.id;
+        return this._playAudioBufferClip(chosen, SOUND_MODES.REAL_RAPTOR, {
+          randomize,
+          intensity: clampedIntensity,
+        });
+      }
+      // Fallback if MP3s are still decoding on the very first tap
+      resolvedMode = SOUND_MODES.RAPTOR;
+    } else if (mode === SOUND_MODES.SMART) {
       isSmart = true;
-      // If user has stored real custom audio clips, mix them in ~40% of the time
-      if (this._customClips.length > 0 && Math.random() < 0.4) {
-        const clipPool = this._customClips.length > 1
-          ? this._customClips.filter((c) => c.id !== this._lastCustomClipId)
-          : this._customClips;
-        const chosen = clipPool[Math.floor(Math.random() * clipPool.length)] || this._customClips[0];
-        this._lastCustomClipId = chosen.id;
-        return this.playCustomClip(chosen.id, { randomize, intensity: clampedIntensity });
+      const realPool = [
+        ...this._customClips.map((c) => ({ clip: c, tag: 'custom' })),
+        ...this._builtInClips.map((c) => ({ clip: c, tag: SOUND_MODES.REAL_RAPTOR })),
+      ];
+      if (realPool.length > 0 && Math.random() < 0.55) {
+        const filtered = realPool.length > 1
+          ? realPool.filter((item) => item.clip.id !== this._lastCustomClipId && item.clip.id !== this._lastBuiltInClipId)
+          : realPool;
+        const pick = filtered[Math.floor(Math.random() * filtered.length)] || realPool[0];
+        if (pick.tag === 'custom') {
+          this._lastCustomClipId = pick.clip.id;
+        } else {
+          this._lastBuiltInClipId = pick.clip.id;
+        }
+        return this._playAudioBufferClip(pick.clip, pick.tag, {
+          randomize,
+          intensity: clampedIntensity,
+        });
       }
 
       const candidates = SMART_POOL.filter((m) => m !== this._lastSmartMode);
