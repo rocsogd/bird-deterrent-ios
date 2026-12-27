@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bird-deterrent-v2';
+const CACHE_NAME = 'bird-deterrent-v3';
 
 const APP_SHELL_ASSETS = [
   './',

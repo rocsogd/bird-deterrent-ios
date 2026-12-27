@@ -244,7 +244,7 @@ class BirdDeterrentApp {
     });
     const presetMeta = INTERVAL_PRESETS[this.settings.preset] || INTERVAL_PRESETS.balanced;
     this.el.presetHint.textContent = presetMeta.continuous
-      ? '無間斷連續播放'
+      ? '固定每 5 秒循環播放'
       : `${presetMeta.minSec}–${presetMeta.maxSec} 秒隨機`;
     this.updateCruiseButtonUI(this.scheduler.isRunning());
 
@@ -477,13 +477,13 @@ class BirdDeterrentApp {
       this.el.cruiseBtnIcon.textContent = '■';
       this.el.cruiseBtnTitle.textContent = isContinuous ? '停止不停播放' : '停止巡航';
       this.el.cruiseBtnSub.textContent = isContinuous
-        ? '點擊立即停止無間斷連續發射'
+        ? '點擊立即停止每 5 秒循環發射'
         : '點擊立即停止自動防適應發射';
     } else {
       this.el.cruiseBtnIcon.textContent = '▶';
       this.el.cruiseBtnTitle.textContent = isContinuous ? '啟動不停播放模式' : '啟動自動防適應巡航';
       this.el.cruiseBtnSub.textContent = isContinuous
-        ? '無間斷持續播放，強力即時驅離'
+        ? '固定每 5 秒循環播放，強力即時驅離'
         : '隨機間隔播放，防止白鴿習慣';
     }
   }
@@ -509,7 +509,7 @@ class BirdDeterrentApp {
     const isContinuous = state.preset === 'continuous';
 
     if (state.running) {
-      this.el.nextBurstValue.textContent = isContinuous ? '連續' : `${state.nextBurstInSec}s`;
+      this.el.nextBurstValue.textContent = `${state.nextBurstInSec}s`;
       this.el.timerBadge.classList.remove('is-hidden');
       this.el.timerBadgeText.textContent =
         state.timerMinutes > 0 ? `剩餘 ${formatMMSS(state.remainingTimerSec)}` : '不限時';
@@ -522,12 +522,10 @@ class BirdDeterrentApp {
     const modeName = MODE_META[this.settings.mode]?.name || this.settings.mode;
     this.el.dimStatusDot.classList.toggle('is-active', state.running);
     this.el.dimStateText.textContent = state.running
-      ? (isContinuous ? '不停播放運行中' : '自動巡航運行中')
+      ? (isContinuous ? '不停播放運行中（每 5 秒）' : '自動巡航運行中')
       : '待機省電黑屏';
     this.el.dimTelemetry.textContent = state.running
-      ? (isContinuous
-        ? `模式：${modeName} · 已發射 ${totalBursts} 次 · 無間斷連續`
-        : `模式：${modeName} · 已發射 ${totalBursts} 次 · 下次：${state.nextBurstInSec}s`)
+      ? `模式：${modeName} · 已發射 ${totalBursts} 次 · 下次：${state.nextBurstInSec}s`
       : `模式：${modeName} · 已發射 ${totalBursts} 次`;
     this.el.dimTimerText.textContent =
       state.running && state.timerMinutes > 0

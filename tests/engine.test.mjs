@@ -401,37 +401,40 @@ test('IOSAudioBridge handles unlock, wakeLock listeners, and dispose cleanly in 
   assert.equal(bridge.getContext(), null);
 });
 
-test('AntiHabituationScheduler continuous preset chains bursts seamlessly and respects stop()', (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+test('AntiHabituationScheduler continuous preset fires every 5 seconds and respects stop()', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
 
   const triggers = [];
   const scheduler = new AntiHabituationScheduler({
     rng: () => 0,
     onTrigger: (mode, state) => {
       triggers.push({ mode, burstCount: state.burstCount, nextBurstInSec: state.nextBurstInSec });
-      return { mode, durationMs: 500 };
     },
   });
 
-  assert.equal(pickIntervalSec('continuous', () => 0.5), 0);
+  assert.equal(pickIntervalSec('continuous', () => 0.5), 5);
 
   scheduler.configure({ mode: 'smart', preset: 'continuous', timerMinutes: 0 });
   scheduler.start();
 
   assert.equal(triggers.length, 1);
-  assert.equal(triggers[0].nextBurstInSec, 0);
+  assert.equal(triggers[0].nextBurstInSec, 5);
 
-  // 500ms duration + 120ms gap = 620ms -> 2nd burst fires
-  t.mock.timers.tick(620);
+  // 4 seconds elapsed: still waiting
+  t.mock.timers.tick(4000);
+  assert.equal(triggers.length, 1);
+
+  // 5th second -> 2nd burst fires
+  t.mock.timers.tick(1000);
   assert.equal(triggers.length, 2);
   assert.notEqual(triggers[1].mode, triggers[0].mode);
 
-  // Another 620ms -> 3rd burst fires
-  t.mock.timers.tick(620);
+  // Another 5 seconds -> 3rd burst fires
+  t.mock.timers.tick(5000);
   assert.equal(triggers.length, 3);
 
-  // Stop clears pending continuous timer
+  // Stop clears timer
   scheduler.stop('manual');
-  t.mock.timers.tick(2000);
+  t.mock.timers.tick(10000);
   assert.equal(triggers.length, 3);
 });

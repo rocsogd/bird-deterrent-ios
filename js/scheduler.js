@@ -6,7 +6,7 @@
  */
 
 export const INTERVAL_PRESETS = {
-  continuous: { id: 'continuous', label: '不停播放', minSec: 0, maxSec: 0, continuous: true },
+  continuous: { id: 'continuous', label: '不停播放', minSec: 5, maxSec: 5, continuous: true },
   aggressive: { id: 'aggressive', label: '強效驅離', minSec: 4, maxSec: 10 },
   balanced: { id: 'balanced', label: '標準防適應', minSec: 10, maxSec: 28 },
   gentle: { id: 'gentle', label: '低干擾巡航', minSec: 25, maxSec: 60 },
@@ -58,18 +58,6 @@ export class AntiHabituationScheduler {
     this._lastMode = null;
 
     this._tickHandle = null;
-    this._continuousHandle = null;
-  }
-
-  _clearContinuousHandle() {
-    if (this._continuousHandle !== null) {
-      clearTimeout(this._continuousHandle);
-      this._continuousHandle = null;
-    }
-  }
-
-  _isContinuousPreset() {
-    return Boolean(INTERVAL_PRESETS[this._preset]?.continuous);
   }
 
   configure({ mode, preset, timerMinutes } = {}) {
@@ -78,28 +66,11 @@ export class AntiHabituationScheduler {
     }
 
     if (typeof preset === 'string' && INTERVAL_PRESETS[preset]) {
-      const wasContinuous = this._isContinuousPreset();
       this._preset = preset;
-      const nowContinuous = this._isContinuousPreset();
-
       if (this._running) {
-        if (nowContinuous && !wasContinuous) {
-          this._clearContinuousHandle();
-          this._nextBurstInSec = 0;
-          this._continuousHandle = setTimeout(() => {
-            this._continuousHandle = null;
-            if (this._running && this._isContinuousPreset()) {
-              this._fireBurst();
-            }
-          }, 150);
-        } else if (!nowContinuous && wasContinuous) {
-          this._clearContinuousHandle();
-          this._nextBurstInSec = pickIntervalSec(this._preset, this._rng);
-        } else if (!nowContinuous) {
-          const maxSec = INTERVAL_PRESETS[this._preset].maxSec;
-          if (this._nextBurstInSec > maxSec) {
-            this._nextBurstInSec = maxSec;
-          }
+        const maxSec = INTERVAL_PRESETS[this._preset].maxSec;
+        if (this._nextBurstInSec > maxSec) {
+          this._nextBurstInSec = maxSec;
         }
       }
     }
@@ -137,7 +108,6 @@ export class AntiHabituationScheduler {
       clearInterval(this._tickHandle);
       this._tickHandle = null;
     }
-    this._clearContinuousHandle();
 
     if (!this._running) {
       return;
@@ -169,30 +139,13 @@ export class AntiHabituationScheduler {
   }
 
   _fireBurst() {
-    this._clearContinuousHandle();
     const resolvedMode = pickNextMode(this._mode, this._lastMode, this._rng);
     this._lastMode = resolvedMode;
     this._burstCount += 1;
+    this._nextBurstInSec = pickIntervalSec(this._preset, this._rng);
 
-    const isContinuous = this._isContinuousPreset();
-    this._nextBurstInSec = isContinuous ? 0 : pickIntervalSec(this._preset, this._rng);
-
-    let triggerResult = null;
     if (this._onTrigger) {
-      triggerResult = this._onTrigger(resolvedMode, this.getState());
-    }
-
-    if (this._running && this._isContinuousPreset()) {
-      const durationMs = Number(triggerResult?.durationMs);
-      const delayMs = Number.isFinite(durationMs) && durationMs > 0
-        ? Math.max(250, Math.round(durationMs + 120))
-        : 1200;
-      this._continuousHandle = setTimeout(() => {
-        this._continuousHandle = null;
-        if (this._running && this._isContinuousPreset()) {
-          this._fireBurst();
-        }
-      }, delayMs);
+      this._onTrigger(resolvedMode, this.getState());
     }
   }
 
@@ -209,11 +162,9 @@ export class AntiHabituationScheduler {
       }
     }
 
-    if (!this._isContinuousPreset()) {
-      this._nextBurstInSec = Math.max(0, this._nextBurstInSec - 1);
-      if (this._nextBurstInSec <= 0) {
-        this._fireBurst();
-      }
+    this._nextBurstInSec = Math.max(0, this._nextBurstInSec - 1);
+    if (this._nextBurstInSec <= 0) {
+      this._fireBurst();
     }
 
     if (this._onTick) {
