@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="驅鳥神器">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="description" content="專為 iOS 設計的離線生物聲學驅鳥／驅鴿工具，透過猛禽嘶鳴、雀群警戒聲與防適應隨機巡航有效驅離窗台白鴿與麻雀。">
+  <title>驅鳥神器 · 生物聲學防適應驅鴿工具</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Status Bar -->
+    <header class="top-bar">
+      <div class="status-cluster">
+        <div id="statusPill" class="status-pill is-standby" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText">待機中</span>
+        </div>
+        <div id="wakeLockBadge" class="meta-badge" title="螢幕常亮狀態">
+          <span class="badge-icon" aria-hidden="true">☀</span>
+          <span id="wakeLockText">常亮待命</span>
+        </div>
+        <div id="timerBadge" class="meta-badge is-hidden" title="自動停止倒數">
+          <span class="badge-icon" aria-hidden="true">⏱</span>
+          <span id="timerBadgeText">--:--</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" id="dimModeBtn" class="icon-btn" aria-label="開啟省電黑屏防誤觸模式">
+          <span aria-hidden="true">🌙</span>
+          <span>省電黑屏</span>
+        </button>
+        <button type="button" id="infoBtn" class="icon-btn" aria-label="iOS 安裝教學及原理說明">
+          <span aria-hidden="true">ⓘ</span>
+          <span>iOS 安裝教學</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Real-time Visualizer & Telemetry -->
+      <section class="card visualizer-card" aria-label="即時聲波監測">
+        <div class="visualizer-header">
+          <div class="active-mode-wrap">
+            <span class="label-tiny">當前模式</span>
+            <span id="activeModeBadge" class="mode-badge">智能隨機防適應</span>
+          </div>
+          <div class="telemetry-stats">
+            <div class="stat-chip">
+              <span class="stat-label">已發射</span>
+              <span id="burstCountValue" class="stat-value">0</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-label">下次發射</span>
+              <span id="nextBurstValue" class="stat-value">--</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="visualizerCanvas" width="640" height="180" aria-label="即時音頻頻譜與波形"></canvas>
+          <div id="burstBanner" class="burst-banner" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- Primary Tactile Controls -->
+      <section class="primary-controls" aria-label="主要驅趕控制">
+        <button type="button" id="manualBurstBtn" class="btn-primary btn-burst">
+          <span class="btn-icon" aria-hidden="true">⚡</span>
+          <span class="btn-copy">
+            <span class="btn-title">即時驅趕（單次）</span>
+            <span class="btn-sub">立即發出防適應生物威懾聲波</span>
+          </span>
+        </button>
+
+        <button type="button" id="cruiseToggleBtn" class="btn-primary btn-cruise" aria-pressed="false">
+          <span id="cruiseBtnIcon" class="btn-icon" aria-hidden="true">▶</span>
+          <span class="btn-copy">
+            <span id="cruiseBtnTitle" class="btn-title">啟動自動防適應巡航</span>
+            <span id="cruiseBtnSub" class="btn-sub">隨機間隔播放，防止白鴿習慣</span>
+          </span>
+        </button>
+      </section>
+
+      <!-- Mode Selector Cards -->
+      <section class="card modes-section" aria-label="選擇驅趕聲波模式">
+        <div class="section-head">
+          <h2>驅趕模式</h2>
+          <span class="section-hint">推薦使用「智能隨機」防適應</span>
+        </div>
+        <div id="modeList" class="mode-grid" role="radiogroup" aria-label="驅鳥聲波模式">
+          <!-- Populated & hydrated by js/app.js from MODE_META -->
+        </div>
+      </section>
+
+      <!-- Control Panel: Volume, Interval Presets, Auto-stop Timer -->
+      <section class="card control-panel" aria-label="音量與巡航設定">
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="volumeSlider" class="control-label">輸出音量</label>
+            <span id="volumeValue" class="control-readout">85%</span>
+          </div>
+          <div class="slider-row">
+            <span class="slider-icon" aria-hidden="true">🔈</span>
+            <input id="volumeSlider" class="range-slider" type="range" min="0" max="100" step="1" value="85" aria-label="輸出音量百分比">
+            <span class="slider-icon" aria-hidden="true">🔊</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">自動巡航間隔</span>
+            <span id="presetHint" class="control-readout-muted">10–28 秒隨機</span>
+          </div>
+          <div id="presetGroup" class="segmented-control" role="radiogroup" aria-label="自動巡航間隔預設">
+            <button type="button" class="seg-btn" data-preset="aggressive" role="radio" aria-checked="false">
+              <span class="seg-title">強效</span>
+              <span class="seg-sub">4–10s</span>
+            </button>
+            <button type="button" class="seg-btn is-selected" data-preset="balanced" role="radio" aria-checked="true">
+              <span class="seg-title">標準</span>
+              <span class="seg-sub">10–28s</span>
+            </button>
+            <button type="button" class="seg-btn" data-preset="gentle" role="radio" aria-checked="false">
+              <span class="seg-title">低干擾</span>
+              <span class="seg-sub">25–60s</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">自動停止計時</span>
+            <span class="control-readout-muted">到期自動結束巡航</span>
+          </div>
+          <div id="timerGroup" class="chip-group" role="radiogroup" aria-label="自動停止計時">
+            <button type="button" class="chip-btn" data-minutes="5" role="radio" aria-checked="false">5 分鐘</button>
+            <button type="button" class="chip-btn" data-minutes="15" role="radio" aria-checked="false">15 分鐘</button>
+            <button type="button" class="chip-btn is-selected" data-minutes="30" role="radio" aria-checked="true">30 分鐘</button>
+            <button type="button" class="chip-btn" data-minutes="60" role="radio" aria-checked="false">60 分鐘</button>
+            <button type="button" class="chip-btn" data-minutes="0" role="radio" aria-checked="false">不限時</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible iOS Audio Tip Banner -->
+      <details class="ios-tip">
+        <summary class="ios-tip-summary">
+          <span class="tip-badge">iOS 貼士</span>
+          <span>音量、靜音掣與放置窗台防休眠說明</span>
+        </summary>
+        <div class="ios-tip-body">
+          <ul>
+            <li><strong>繞過靜音掣</strong>：本工具已內置 iOS 媒體播放通道（Playback Session）及無聲保活音軌，一般情況即使撥了側邊靜音掣亦可發聲，但仍建議調高手機媒體音量。</li>
+            <li><strong>切勿按電源掣鎖屏</strong>：iOS 鎖屏後會暫停網頁定時器。請直接點選右上角「<strong>省電黑屏</strong>」，螢幕會轉為純黑 OLED 防誤觸狀態並保持背景計時常亮。</li>
+            <li><strong>戶外加強效果</strong>：如白鴿距離較遠，建議接駁小型藍牙喇叭放於窗台外緣，效果更顯著。</li>
+          </ul>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <!-- Fullscreen OLED Dim / Pocket Anti-Touch Overlay -->
+  <div id="dimOverlay" class="dim-overlay is-hidden" role="dialog" aria-modal="true" aria-label="省電黑屏防誤觸模式">
+    <div class="dim-content">
+      <div class="dim-status-dot" id="dimStatusDot" aria-hidden="true"></div>
+      <p id="dimStateText" class="dim-state">自動巡航運行中</p>
+      <p id="dimTelemetry" class="dim-telemetry">模式：智能隨機 · 已發射 0 次 · 下次：--</p>
+      <p id="dimTimerText" class="dim-timer"></p>
+
+      <button type="button" id="unlockHoldBtn" class="unlock-hold-btn" aria-label="長按 1.5 秒解鎖螢幕">
+        <svg class="unlock-ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="unlock-ring-bg" cx="60" cy="60" r="52"></circle>
+          <circle id="unlockRingProgress" class="unlock-ring-progress" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <span class="unlock-label">
+          <strong>長按 1.5 秒</strong>
+          <small>解鎖返回</small>
+        </span>
+      </button>
+      <p class="dim-hint">OLED 純黑省電 · 防止窗台誤觸停止</p>
+    </div>
+  </div>
+
+  <!-- iOS Install Guide & Bio-Acoustics Science Modal -->
+  <div id="infoModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="infoModalTitle">iOS 安裝教學與驅鴿科學原理</h2>
+        <button type="button" id="closeModalBtn" class="modal-close" aria-label="關閉視窗">✕</button>
+      </div>
+      <div class="modal-body">
+        <section class="modal-block">
+          <h3>📱 加至 iPhone 主畫面（離線全螢幕 App）</h3>
+          <ol class="step-list">
+            <li>用 iPhone 的 <strong>Safari</strong> 瀏覽器開啟本頁。</li>
+            <li>點擊底部工具列的 <strong>分享</strong> 圖示（方框加上箭嘴 <span aria-hidden="true">⎋</span>）。</li>
+            <li>向下捲動並點選「<strong>加至主畫面</strong>」（Add to Home Screen）。</li>
+            <li>按右上角「<strong>新增</strong>」，以後即可由主畫面直接全螢幕開啟，無需網絡亦可離線使用。</li>
+          </ol>
+        </section>
+
+        <section class="modal-block">
+          <h3>🔬 點解生物聲學比「超聲波」更有效驅鴿？</h3>
+          <p>
+            根據鳥類聽覺研究，白鴿與麻雀的聽覺範圍約為 <strong>50 Hz – 10 kHz</strong>，最敏感區間集中在 <strong>1 – 4 kHz</strong>；牠們<strong>完全聽不到 20 kHz 以上的超聲波</strong>，而且 iPhone 喇叭亦無法有效輸出超聲波。
+          </p>
+          <p>
+            市面上的「超聲波驅鳥 App」對白鴿基本無效。本工具採用 <strong>1.3 – 5.4 kHz 生物威懾聲學</strong>（猛禽天敵嘶鳴、同類遇險警戒叫聲、突發驚嚇脈衝），並配合<strong>不規則隨機間隔與音高微調</strong>，打破白鴿的習慣化（Habituation），才是真正有科學根據的聲學驅離方法。
+          </p>
+        </section>
+
+        <section class="modal-block modal-warning">
+          <h3>⚠ 使用及鄰里安全提醒</h3>
+          <p>
+            「高頻驅趕波（7–14 kHz）」人耳較易察覺刺耳，且可能令室內<strong>嬰幼兒、貓狗等寵物</strong>感到不適；日常建議優先使用「<strong>智能隨機防適應</strong>」，並留意音量避免滋擾鄰居。
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
