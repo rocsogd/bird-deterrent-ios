@@ -13,6 +13,7 @@ import {
   BirdDeterrentEngine,
 } from '../js/sound-engine.js';
 import { IOSAudioBridge } from '../js/ios-audio.js';
+import { CustomAudioStore } from '../js/custom-audio.js';
 
 function createMockAudioParam(initialValue = 0) {
   const calls = [];
@@ -47,6 +48,7 @@ function createMockAudioContext() {
     oscillators: [],
     bufferSources: [],
     filters: [],
+    shapers: [],
     compressors: [],
     analysers: [],
     buffers: [],
@@ -152,6 +154,15 @@ function createMockAudioContext() {
       created.filters.push(node);
       return node;
     },
+    createWaveShaper() {
+      const node = makeConnectable({
+        kind: 'waveShaper',
+        curve: null,
+        oversample: 'none',
+      });
+      created.shapers.push(node);
+      return node;
+    },
     createDynamicsCompressor() {
       const node = makeConnectable({
         kind: 'compressor',
@@ -177,7 +188,7 @@ function createMockAudioContext() {
 }
 
 test('pickNextMode avoids immediate repetition in smart mode', () => {
-  const validPool = new Set(['raptor', 'alarm', 'startle']);
+  const validPool = new Set(['wing_clap', 'shock_crack', 'raptor', 'alarm', 'startle']);
   let last = null;
   for (let i = 0; i < 100; i += 1) {
     const next = pickNextMode('smart', last);
@@ -187,14 +198,14 @@ test('pickNextMode avoids immediate repetition in smart mode', () => {
   }
 
   // Deterministic boundary rng checks
-  assert.equal(pickNextMode('smart', 'raptor', () => 0), 'alarm');
-  assert.equal(pickNextMode('smart', 'raptor', () => 0.999999), 'startle');
-  assert.equal(pickNextMode('smart', 'alarm', () => 0), 'raptor');
+  assert.equal(pickNextMode('smart', 'wing_clap', () => 0), 'shock_crack');
+  assert.equal(pickNextMode('smart', 'wing_clap', () => 0.999999), 'startle');
+  assert.equal(pickNextMode('smart', 'shock_crack', () => 0), 'wing_clap');
   assert.equal(pickNextMode('smart', 'startle', () => 0.999999), 'alarm');
 });
 
 test('pickNextMode passes through specific modes verbatim', () => {
-  for (const mode of ['raptor', 'alarm', 'startle', 'high_freq']) {
+  for (const mode of ['wing_clap', 'shock_crack', 'raptor', 'alarm', 'startle', 'high_freq']) {
     assert.equal(pickNextMode(mode, mode), mode);
     assert.equal(pickNextMode(mode, null), mode);
   }
@@ -251,7 +262,7 @@ test('AntiHabituationScheduler lifecycle: immediate trigger, tick countdown, bur
 
   // Immediate first trigger
   assert.equal(triggers.length, 1);
-  assert.equal(triggers[0].mode, 'raptor');
+  assert.equal(triggers[0].mode, 'wing_clap');
   assert.equal(triggers[0].state.burstCount, 1);
   assert.equal(triggers[0].state.nextBurstInSec, 4);
   assert.equal(triggers[0].state.remainingTimerSec, 6);
@@ -265,10 +276,10 @@ test('AntiHabituationScheduler lifecycle: immediate trigger, tick countdown, bur
   assert.equal(ticks[2].remainingTimerSec, 3);
   assert.equal(triggers.length, 1);
 
-  // Tick 4: nextBurstInSec hits 0 -> second burst fires (non-repeating: 'alarm'), resets nextBurstInSec to 4
+  // Tick 4: nextBurstInSec hits 0 -> second burst fires (non-repeating: 'shock_crack'), resets nextBurstInSec to 4
   t.mock.timers.tick(1000);
   assert.equal(triggers.length, 2);
-  assert.equal(triggers[1].mode, 'alarm');
+  assert.equal(triggers[1].mode, 'shock_crack');
   assert.notEqual(triggers[1].mode, triggers[0].mode);
   assert.equal(triggers[1].state.burstCount, 2);
   assert.equal(scheduler.getState().remainingTimerSec, 2);
@@ -322,6 +333,8 @@ test('BirdDeterrentEngine plays all 5 modes with mock AudioContext, clamps volum
 
   // Play each explicit mode
   const explicitModes = [
+    SOUND_MODES.WING_CLAP,
+    SOUND_MODES.SHOCK_CRACK,
     SOUND_MODES.RAPTOR,
     SOUND_MODES.ALARM,
     SOUND_MODES.STARTLE,
@@ -338,8 +351,30 @@ test('BirdDeterrentEngine plays all 5 modes with mock AudioContext, clamps volum
     );
   }
 
-  // Play smart mode multiple times: must resolve to raptor/alarm/startle without immediate repeat
-  const smartPool = new Set([SOUND_MODES.RAPTOR, SOUND_MODES.ALARM, SOUND_MODES.STARTLE]);
+  // Window-Penetration EQ & Soft-Clipper toggle
+  assert.equal(engine.isWindowBoostEnabled(), true);
+  assert.equal(ctx.created.shapers.length, 1);
+  assert.equal(engine.setWindowBoost(false), false);
+  assert.equal(engine.setWindowBoost(true), true);
+
+  // Custom real-audio clip playback
+  const fakeBuf = { duration: 1.4, numberOfChannels: 1, length: 61740, sampleRate: 44100 };
+  engine.setCustomClips([{ id: 'c1', name: '大力拍手', buffer: fakeBuf }]);
+  assert.equal(engine.getCustomClips().length, 1);
+  const customRes = engine.playCustomClip('c1', { randomize: false, intensity: 1 });
+  assert.equal(customRes.mode, 'custom');
+  assert.equal(customRes.clipName, '大力拍手');
+  assert.ok(customRes.durationMs >= 1300);
+  engine.setCustomClips([]);
+
+  // Play smart mode multiple times: must resolve to pool without immediate repeat
+  const smartPool = new Set([
+    SOUND_MODES.WING_CLAP,
+    SOUND_MODES.SHOCK_CRACK,
+    SOUND_MODES.RAPTOR,
+    SOUND_MODES.ALARM,
+    SOUND_MODES.STARTLE,
+  ]);
   let prevSmart = null;
   for (let i = 0; i < 15; i += 1) {
     const res = engine.playMode(SOUND_MODES.SMART);
@@ -437,4 +472,12 @@ test('AntiHabituationScheduler continuous preset fires every 5 seconds and respe
   scheduler.stop('manual');
   t.mock.timers.tick(10000);
   assert.equal(triggers.length, 3);
+});
+
+test('CustomAudioStore degrades gracefully in headless Node environment', async () => {
+  const store = new CustomAudioStore();
+  assert.equal(store.isSupported(), false);
+  assert.equal(store.isRecordingSupported(), false);
+  assert.equal(store.isRecording(), false);
+  assert.deepEqual(await store.listClips(), []);
 });

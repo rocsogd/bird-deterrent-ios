@@ -10,6 +10,8 @@
 
 export const SOUND_MODES = {
   SMART: 'smart',
+  WING_CLAP: 'wing_clap',
+  SHOCK_CRACK: 'shock_crack',
   RAPTOR: 'raptor',
   ALARM: 'alarm',
   STARTLE: 'startle',
@@ -19,16 +21,32 @@ export const SOUND_MODES = {
 export const MODE_META = {
   [SOUND_MODES.SMART]: {
     id: SOUND_MODES.SMART,
-    name: '智能防適應',
-    subtitle: '隨機輪換猛禽、警戒與驚嚇聲效，加入 ±12% 音高及節奏變化，防止白鴿習慣',
-    freqLabel: '1.3–5.4 kHz（隨機變頻）',
-    effective: '最推薦：涵蓋白鴿最敏感的 1–4 kHz 聽覺高峰，長時間使用不易適應',
+    name: '智能破免疫（推薦）',
+    subtitle: '自動混播拍翼驚飛、爆響衝擊、猛禽與自訂真實音檔，並隨機變調連擊，徹底打破白鴿免疫',
+    freqLabel: '0.6–5.4 kHz（全頻混播）',
+    effective: '最強綜合：涵蓋穿窗低中頻衝擊＋生物本能警報＋真實音檔混播',
     warning: '',
+  },
+  [SOUND_MODES.WING_CLAP]: {
+    id: SOUND_MODES.WING_CLAP,
+    name: '白鴿驚飛拍翼',
+    subtitle: '還原白鴿受驚起飛時的翼尖互拍爆音與 9–12 Hz 急促拍翼氣流聲，觸發同類本能起飛反射',
+    freqLabel: '0.6–3.5 kHz（強穿窗）',
+    effective: '極高（最難免疫）：鳥類學證實同類驚飛拍翼聲屬硬編碼逃生訊號',
+    warning: '',
+  },
+  [SOUND_MODES.SHOCK_CRACK]: {
+    id: SOUND_MODES.SHOCK_CRACK,
+    name: '超瞬態爆響衝擊',
+    subtitle: '極速 <1.5ms 上升沿寬頻爆裂＋不規則金屬猛擊連發，專破隔窗衰減與深度免疫',
+    freqLabel: '0.65–4.2 kHz（極強穿窗）',
+    effective: '極高（隔窗首選）：強低中頻瞬態聲壓，有效穿透玻璃觸發驚嚇反射',
+    warning: '衝擊聲較突兀響亮，建議先用中音量測試避免嚇到家人或鄰居',
   },
   [SOUND_MODES.RAPTOR]: {
     id: SOUND_MODES.RAPTOR,
     name: '猛禽天敵叫聲',
-    subtitle: '模擬鷹隼俯衝尖嘯（3.6→1.5 kHz 滑降配顫音與氣流共鳴），觸發天敵逃避本能',
+    subtitle: '模擬鷹隼俯衝嘶啞尖嘯（3.6→1.5 kHz 滑降配粗礪顫音與氣流共鳴），觸發天敵逃避本能',
     freqLabel: '1.5–3.6 kHz',
     effective: '高：精準命中白鴿聽覺敏感帶（白鴿聽力 50 Hz–10 kHz，峰值 1–4 kHz）',
     warning: '',
@@ -38,7 +56,7 @@ export const MODE_META = {
     name: '鳥群警戒急鳴',
     subtitle: '6–10 連發短促都市雀鳥驚慌警報叫聲，模擬同類發出危險撤離訊號',
     freqLabel: '2.2–5.4 kHz',
-    effective: '高：白鴿對同類警戒聲反應敏捷，適合陽台、冷氣機頂等長期駐留位置',
+    effective: '高：白鴿對同類警戒聲反應敏捷，適合開窗或配合室外喇叭使用',
     warning: '',
   },
   [SOUND_MODES.STARTLE]: {
@@ -46,20 +64,37 @@ export const MODE_META = {
     name: '瞬間驚嚇脈衝',
     subtitle: '清脆高通白噪音爆裂聲配不諧和雙音掃頻，即時驚飛停棲白鴿',
     freqLabel: '1.3–4.8 kHz',
-    effective: '極高（即時）：適合目擊白鴿停落時手動點按即時趕走',
+    effective: '高（即時）：適合目擊白鴿停落時手動點按即時趕走',
     warning: '聲效較突然，建議先以中等音量測試，避免驚嚇旁人或影響鄰居',
   },
   [SOUND_MODES.HIGH_FREQ]: {
     id: SOUND_MODES.HIGH_FREQ,
     name: '高頻脈衝驅離',
-    subtitle: '7–14 kHz 柔和包絡脈衝掃頻（註：白鴿聽力上限約 10 kHz，聽不到超聲波）',
+    subtitle: '7–14 kHz 柔和包絡脈衝掃頻（註：白鴿聽力上限約 10 kHz，且玻璃會嚴重阻隔高頻）',
     freqLabel: '7–14 kHz',
-    effective: '中低：白鴿聽力為 50 Hz–10 kHz（峰值 1–4 kHz）且無法聽見超聲波，僅作輔助模式',
+    effective: '中低：僅作輔助模式，隔窗使用時穿透力弱於低中頻模式',
     warning: '寵物與兒童安全提示：貓狗及幼童對 7–14 kHz 高頻極為敏感，附近有寵物或小朋友時請勿使用',
   },
 };
 
-const SMART_POOL = [SOUND_MODES.RAPTOR, SOUND_MODES.ALARM, SOUND_MODES.STARTLE];
+const SMART_POOL = [
+  SOUND_MODES.WING_CLAP,
+  SOUND_MODES.SHOCK_CRACK,
+  SOUND_MODES.RAPTOR,
+  SOUND_MODES.ALARM,
+  SOUND_MODES.STARTLE,
+];
+
+function createSoftClipCurve(drive = 2.4) {
+  const samples = 256;
+  const curve = new Float32Array(samples);
+  const norm = Math.tanh(drive);
+  for (let i = 0; i < samples; i += 1) {
+    const x = (i * 2) / (samples - 1) - 1;
+    curve[i] = Math.tanh(x * drive) / norm;
+  }
+  return curve;
+}
 
 function clamp(val, min, max) {
   if (typeof val !== 'number' || Number.isNaN(val)) {
@@ -115,13 +150,19 @@ function cancelParam(param, time) {
 export class BirdDeterrentEngine {
   constructor(audioContext = null) {
     this._ctx = null;
+    this._voiceBus = null;
+    this._windowEQ = null;
+    this._shaper = null;
     this._masterGain = null;
     this._compressor = null;
     this._analyser = null;
     this._noiseBuffer = null;
-    this._volume = 0.8;
+    this._volume = 0.85;
+    this._windowBoost = true;
     this._activeVoices = new Set();
     this._lastSmartMode = null;
+    this._customClips = [];
+    this._lastCustomClipId = null;
 
     if (audioContext) {
       this.setContext(audioContext);
@@ -135,6 +176,9 @@ export class BirdDeterrentEngine {
 
     this.stopAll();
     this._ctx = ctx || null;
+    this._voiceBus = null;
+    this._windowEQ = null;
+    this._shaper = null;
     this._masterGain = null;
     this._compressor = null;
     this._analyser = null;
@@ -151,23 +195,50 @@ export class BirdDeterrentEngine {
     }
 
     const ctx = this._ctx;
-    const masterGain = ctx.createGain();
-    setParamValueAtTime(masterGain.gain, this._volume, ctx.currentTime || 0);
+    const now = ctx.currentTime || 0;
+    const voiceBus = ctx.createGain();
+    setParamValueAtTime(voiceBus.gain, this._windowBoost ? 1.35 : 1.0, now);
 
-    let lastNode = masterGain;
+    let lastNode = voiceBus;
+
+    // Window-Penetration EQ: boost 1.4 kHz lower-mid band that penetrates glass best
+    if (typeof ctx.createBiquadFilter === 'function') {
+      const eq = ctx.createBiquadFilter();
+      eq.type = 'peaking';
+      setParamValueAtTime(eq.frequency, 1400, now);
+      setParamValueAtTime(eq.Q, 0.9, now);
+      setParamValueAtTime(eq.gain, this._windowBoost ? 6.5 : 0, now);
+      lastNode.connect(eq);
+      lastNode = eq;
+      this._windowEQ = eq;
+    }
+
+    // Soft-clipping loudness maximizer (WaveShaperNode)
+    if (typeof ctx.createWaveShaper === 'function') {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = createSoftClipCurve(this._windowBoost ? 2.6 : 1.2);
+      shaper.oversample = '2x';
+      lastNode.connect(shaper);
+      lastNode = shaper;
+      this._shaper = shaper;
+    }
 
     if (typeof ctx.createDynamicsCompressor === 'function') {
       const comp = ctx.createDynamicsCompressor();
-      const now = ctx.currentTime || 0;
-      setParamValueAtTime(comp.threshold, -12, now);
-      setParamValueAtTime(comp.knee, 18, now);
-      setParamValueAtTime(comp.ratio, 8, now);
-      setParamValueAtTime(comp.attack, 0.003, now);
-      setParamValueAtTime(comp.release, 0.15, now);
+      setParamValueAtTime(comp.threshold, -10, now);
+      setParamValueAtTime(comp.knee, 10, now);
+      setParamValueAtTime(comp.ratio, 12, now);
+      setParamValueAtTime(comp.attack, 0.001, now);
+      setParamValueAtTime(comp.release, 0.12, now);
       lastNode.connect(comp);
       lastNode = comp;
       this._compressor = comp;
     }
+
+    const masterGain = ctx.createGain();
+    setParamValueAtTime(masterGain.gain, this._volume, now);
+    lastNode.connect(masterGain);
+    lastNode = masterGain;
 
     if (typeof ctx.createAnalyser === 'function') {
       const analyser = ctx.createAnalyser();
@@ -182,8 +253,87 @@ export class BirdDeterrentEngine {
       lastNode.connect(ctx.destination);
     }
 
+    this._voiceBus = voiceBus;
     this._masterGain = masterGain;
     return true;
+  }
+
+  setWindowBoost(enabled) {
+    this._windowBoost = Boolean(enabled);
+    if (this._ctx) {
+      const now = this._ctx.currentTime || 0;
+      if (this._voiceBus) {
+        setTargetParam(this._voiceBus.gain, this._windowBoost ? 1.35 : 1.0, now, 0.02);
+      }
+      if (this._windowEQ) {
+        setTargetParam(this._windowEQ.gain, this._windowBoost ? 6.5 : 0, now, 0.02);
+      }
+      if (this._shaper) {
+        this._shaper.curve = createSoftClipCurve(this._windowBoost ? 2.6 : 1.2);
+      }
+    }
+    return this._windowBoost;
+  }
+
+  isWindowBoostEnabled() {
+    return this._windowBoost;
+  }
+
+  setCustomClips(clips) {
+    if (!Array.isArray(clips)) {
+      this._customClips = [];
+      return;
+    }
+    this._customClips = clips.filter((c) => c && c.id && c.buffer);
+  }
+
+  getCustomClips() {
+    return this._customClips.slice();
+  }
+
+  playCustomClip(clipId, { randomize = true, intensity = 1 } = {}) {
+    const clip = this._customClips.find((c) => c.id === clipId);
+    if (!clip || !this._ctx || typeof this._ctx.createBufferSource !== 'function') {
+      return { mode: 'custom', clipName: clip?.name || '', durationMs: 0 };
+    }
+
+    if (this._ctx.state === 'suspended' && typeof this._ctx.resume === 'function') {
+      try {
+        const p = this._ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {
+        // Ignore
+      }
+    }
+
+    this._ensureMasterChain();
+    const ctx = this._ctx;
+    const now = (ctx.currentTime || 0) + 0.005;
+    const src = ctx.createBufferSource();
+    src.buffer = clip.buffer;
+
+    const rate = randomize ? 1 + (Math.random() * 2 - 1) * 0.06 : 1;
+    if (src.playbackRate) {
+      setParamValueAtTime(src.playbackRate, rate, now);
+    }
+
+    const voiceGain = ctx.createGain();
+    setParamValueAtTime(voiceGain.gain, clamp(Number(intensity), 0.1, 1.5), now);
+    src.connect(voiceGain);
+    voiceGain.connect(this._voiceBus || this._masterGain);
+
+    const rawDur = Number(clip.buffer.duration) || 1.2;
+    const playDur = Math.min(8, rawDur / rate);
+    src.start(now);
+    src.stop(now + playDur + 0.02);
+
+    this._registerVoice(voiceGain, [src]);
+    return {
+      mode: 'custom',
+      clipId: clip.id,
+      clipName: clip.name || '自訂真實音效',
+      durationMs: Math.round(playDur * 1000),
+    };
   }
 
   setVolume(level) {
@@ -214,11 +364,21 @@ export class BirdDeterrentEngine {
 
     if (mode === SOUND_MODES.SMART) {
       isSmart = true;
+      // If user has stored real custom audio clips, mix them in ~40% of the time
+      if (this._customClips.length > 0 && Math.random() < 0.4) {
+        const clipPool = this._customClips.length > 1
+          ? this._customClips.filter((c) => c.id !== this._lastCustomClipId)
+          : this._customClips;
+        const chosen = clipPool[Math.floor(Math.random() * clipPool.length)] || this._customClips[0];
+        this._lastCustomClipId = chosen.id;
+        return this.playCustomClip(chosen.id, { randomize, intensity: clampedIntensity });
+      }
+
       const candidates = SMART_POOL.filter((m) => m !== this._lastSmartMode);
-      resolvedMode = candidates[Math.floor(Math.random() * candidates.length)] || SOUND_MODES.RAPTOR;
+      resolvedMode = candidates[Math.floor(Math.random() * candidates.length)] || SOUND_MODES.WING_CLAP;
       this._lastSmartMode = resolvedMode;
     } else if (!Object.values(SOUND_MODES).includes(mode)) {
-      resolvedMode = SOUND_MODES.RAPTOR;
+      resolvedMode = SOUND_MODES.WING_CLAP;
     }
 
     if (!this._ctx) {
@@ -305,6 +465,10 @@ export class BirdDeterrentEngine {
 
   _dispatchSynthesis(mode, opts) {
     switch (mode) {
+      case SOUND_MODES.WING_CLAP:
+        return this._playWingClap(opts);
+      case SOUND_MODES.SHOCK_CRACK:
+        return this._playShockCrack(opts);
       case SOUND_MODES.RAPTOR:
         return this._playRaptor(opts);
       case SOUND_MODES.ALARM:
@@ -314,8 +478,202 @@ export class BirdDeterrentEngine {
       case SOUND_MODES.HIGH_FREQ:
         return this._playHighFreq(opts);
       default:
-        return this._playRaptor(opts);
+        return this._playWingClap(opts);
     }
+  }
+
+  _getOutputNode() {
+    return this._voiceBus || this._masterGain;
+  }
+
+  /**
+   * Conspecific Pigeon Wing-Clap Flush:
+   * Sharp wing-tip clap (<2ms transient) followed by rapid 9-12 Hz frantic
+   * wing-flap air-whoosh bursts mimicking a startled pigeon flock taking off.
+   */
+  _playWingClap({ startTime, pitchScale, tempoScale, intensity }) {
+    const ctx = this._ctx;
+    const voiceGain = ctx.createGain();
+    setParamValueAtTime(voiceGain.gain, 1, startTime);
+    voiceGain.connect(this._getOutputNode());
+
+    const sources = [];
+    const noiseBuf = this._getWhiteNoiseBuffer();
+    let cursor = startTime;
+
+    // 1. Sharp wing-tip clap(s) (1-2 dry percussive snaps)
+    const clapCount = Math.random() < 0.5 ? 2 : 1;
+    for (let c = 0; c < clapCount; c += 1) {
+      const clapDur = 0.048 * tempoScale;
+      if (noiseBuf && typeof ctx.createBufferSource === 'function') {
+        const snap = ctx.createBufferSource();
+        snap.buffer = noiseBuf;
+        const snapGain = ctx.createGain();
+        setParamValueAtTime(snapGain.gain, 0.0001, cursor);
+        linearRampParam(snapGain.gain, 1.0 * intensity, cursor + 0.0018);
+        expRampParam(snapGain.gain, 0.0001, cursor + clapDur);
+
+        if (typeof ctx.createBiquadFilter === 'function') {
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          setParamValueAtTime(bp.frequency, (1650 + c * 350) * pitchScale, cursor);
+          setParamValueAtTime(bp.Q, 0.9, cursor);
+          snap.connect(bp);
+          bp.connect(snapGain);
+        } else {
+          snap.connect(snapGain);
+        }
+
+        snapGain.connect(voiceGain);
+        snap.start(cursor);
+        snap.stop(cursor + clapDur + 0.01);
+        sources.push(snap);
+      }
+
+      // Low-mid percussive body punch (glass-penetrating)
+      const punch = ctx.createOscillator();
+      punch.type = 'triangle';
+      setParamValueAtTime(punch.frequency, 420 * pitchScale, cursor);
+      expRampParam(punch.frequency, 140 * pitchScale, cursor + clapDur);
+      const punchGain = ctx.createGain();
+      setParamValueAtTime(punchGain.gain, 0.0001, cursor);
+      linearRampParam(punchGain.gain, 0.72 * intensity, cursor + 0.002);
+      expRampParam(punchGain.gain, 0.0001, cursor + clapDur);
+      punch.connect(punchGain);
+      punchGain.connect(voiceGain);
+      punch.start(cursor);
+      punch.stop(cursor + clapDur + 0.01);
+      sources.push(punch);
+
+      cursor += (0.065 + Math.random() * 0.025) * tempoScale;
+    }
+
+    // 2. Rapid frantic wing-flap flutter (6-9 flaps at ~9-12 Hz)
+    const flapCount = 6 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < flapCount; i += 1) {
+      const progress = i / flapCount;
+      const flapDur = (0.055 + progress * 0.02) * tempoScale;
+      const gapDur = (0.032 + Math.random() * 0.018) * tempoScale;
+      const amp = (0.85 - progress * 0.35) * intensity;
+
+      if (noiseBuf && typeof ctx.createBufferSource === 'function') {
+        const whoosh = ctx.createBufferSource();
+        whoosh.buffer = noiseBuf;
+        const wGain = ctx.createGain();
+        setParamValueAtTime(wGain.gain, 0.0001, cursor);
+        linearRampParam(wGain.gain, amp, cursor + flapDur * 0.22);
+        expRampParam(wGain.gain, 0.0001, cursor + flapDur);
+
+        if (typeof ctx.createBiquadFilter === 'function') {
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          setParamValueAtTime(bp.frequency, (950 + (i % 2) * 450) * pitchScale, cursor);
+          setParamValueAtTime(bp.Q, 1.3, cursor);
+          whoosh.connect(bp);
+          bp.connect(wGain);
+        } else {
+          whoosh.connect(wGain);
+        }
+
+        wGain.connect(voiceGain);
+        whoosh.start(cursor);
+        whoosh.stop(cursor + flapDur + 0.01);
+        sources.push(whoosh);
+      }
+
+      // Subtle low-frequency wing thump
+      const thump = ctx.createOscillator();
+      thump.type = 'sine';
+      setParamValueAtTime(thump.frequency, (260 - progress * 60) * pitchScale, cursor);
+      expRampParam(thump.frequency, 110 * pitchScale, cursor + flapDur);
+      const tGain = ctx.createGain();
+      setParamValueAtTime(tGain.gain, 0.0001, cursor);
+      linearRampParam(tGain.gain, amp * 0.45, cursor + 0.008);
+      expRampParam(tGain.gain, 0.0001, cursor + flapDur);
+      thump.connect(tGain);
+      tGain.connect(voiceGain);
+      thump.start(cursor);
+      thump.stop(cursor + flapDur + 0.01);
+      sources.push(thump);
+
+      cursor += flapDur + gapDur;
+    }
+
+    this._registerVoice(voiceGain, sources);
+    return Math.max(0.2, cursor - startTime);
+  }
+
+  /**
+   * Ultra-Transient Acoustic Startle Shock:
+   * 2-3 irregular <1.5ms broadband dry cracks + chaotic inharmonic metallic
+   * bursts focused in 650 Hz - 4.2 kHz for maximum window penetration & ASR.
+   */
+  _playShockCrack({ startTime, pitchScale, tempoScale, intensity }) {
+    const ctx = this._ctx;
+    const voiceGain = ctx.createGain();
+    setParamValueAtTime(voiceGain.gain, 1, startTime);
+    voiceGain.connect(this._getOutputNode());
+
+    const sources = [];
+    const noiseBuf = this._getWhiteNoiseBuffer();
+    const hitCount = 2 + (Math.random() < 0.55 ? 1 : 0); // 2 or 3 irregular cracks
+    let cursor = startTime;
+
+    for (let h = 0; h < hitCount; h += 1) {
+      const crackDur = (0.09 + Math.random() * 0.04) * tempoScale;
+      const gap = (0.08 + Math.random() * 0.16) * tempoScale; // intentionally irregular
+
+      // Broadband razor-sharp crack
+      if (noiseBuf && typeof ctx.createBufferSource === 'function') {
+        const burst = ctx.createBufferSource();
+        burst.buffer = noiseBuf;
+        const bGain = ctx.createGain();
+        setParamValueAtTime(bGain.gain, 0.0001, cursor);
+        linearRampParam(bGain.gain, 1.0 * intensity, cursor + 0.0012);
+        expRampParam(bGain.gain, 0.0001, cursor + crackDur);
+
+        if (typeof ctx.createBiquadFilter === 'function') {
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          setParamValueAtTime(bp.frequency, (1450 + h * 320) * pitchScale, cursor);
+          setParamValueAtTime(bp.Q, 0.7, cursor);
+          burst.connect(bp);
+          bp.connect(bGain);
+        } else {
+          burst.connect(bGain);
+        }
+
+        bGain.connect(voiceGain);
+        burst.start(cursor);
+        burst.stop(cursor + crackDur + 0.01);
+        sources.push(burst);
+      }
+
+      // Chaotic inharmonic metallic slap pair (ratios 1 : 1.732)
+      const baseF = (780 + Math.random() * 480) * pitchScale;
+      for (const ratio of [1, 1.732]) {
+        const osc = ctx.createOscillator();
+        osc.type = ratio === 1 ? 'sawtooth' : 'square';
+        setParamValueAtTime(osc.frequency, baseF * ratio * 1.45, cursor);
+        expRampParam(osc.frequency, baseF * ratio * 0.78, cursor + crackDur);
+
+        const oGain = ctx.createGain();
+        setParamValueAtTime(oGain.gain, 0.0001, cursor);
+        linearRampParam(oGain.gain, (ratio === 1 ? 0.65 : 0.45) * intensity, cursor + 0.0015);
+        expRampParam(oGain.gain, 0.0001, cursor + crackDur);
+
+        osc.connect(oGain);
+        oGain.connect(voiceGain);
+        osc.start(cursor);
+        osc.stop(cursor + crackDur + 0.01);
+        sources.push(osc);
+      }
+
+      cursor += crackDur + gap;
+    }
+
+    this._registerVoice(voiceGain, sources);
+    return Math.max(0.15, cursor - startTime);
   }
 
   _registerVoice(gain, sources) {
@@ -370,7 +728,7 @@ export class BirdDeterrentEngine {
     const duration = 0.95 * tempoScale;
     const endTime = startTime + duration;
     const voiceGain = ctx.createGain();
-    voiceGain.connect(this._masterGain);
+    voiceGain.connect(this._getOutputNode());
 
     setParamValueAtTime(voiceGain.gain, 0.0001, startTime);
     linearRampParam(voiceGain.gain, 0.72 * intensity, startTime + 0.035);
@@ -480,7 +838,7 @@ export class BirdDeterrentEngine {
     const chirpCount = 6 + Math.floor(Math.random() * 5); // 6..10
     const voiceGain = ctx.createGain();
     setParamValueAtTime(voiceGain.gain, 1, startTime);
-    voiceGain.connect(this._masterGain);
+    voiceGain.connect(this._getOutputNode());
 
     const sources = [];
     let cursor = startTime;
@@ -541,7 +899,7 @@ export class BirdDeterrentEngine {
 
     const voiceGain = ctx.createGain();
     setParamValueAtTime(voiceGain.gain, 1, startTime);
-    voiceGain.connect(this._masterGain);
+    voiceGain.connect(this._getOutputNode());
 
     const sources = [];
 
@@ -624,7 +982,7 @@ export class BirdDeterrentEngine {
 
     const voiceGain = ctx.createGain();
     setParamValueAtTime(voiceGain.gain, 1, startTime);
-    voiceGain.connect(this._masterGain);
+    voiceGain.connect(this._getOutputNode());
 
     const sources = [];
     let cursor = startTime;

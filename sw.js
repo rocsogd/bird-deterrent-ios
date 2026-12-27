@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bird-deterrent-v3';
+const CACHE_NAME = 'bird-deterrent-v4';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -9,6 +9,7 @@ const APP_SHELL_ASSETS = [
   './js/ios-audio.js',
   './js/sound-engine.js',
   './js/scheduler.js',
+  './js/custom-audio.js',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -35,6 +36,8 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-First for app files so updates appear immediately when online,
+// while falling back cleanly to the offline cache when disconnected.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -43,26 +46,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) {
-        // Stale-while-revalidate in background
-        fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, response));
-            }
-          })
-          .catch(() => {});
-        return cached;
-      }
-
-      return fetch(request).then((response) => {
+    fetch(request)
+      .then((response) => {
         if (response && response.ok) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return response;
-      });
-    })
+      })
+      .catch(() => caches.match(request))
   );
 });

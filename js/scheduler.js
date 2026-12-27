@@ -12,7 +12,7 @@ export const INTERVAL_PRESETS = {
   gentle: { id: 'gentle', label: '低干擾巡航', minSec: 25, maxSec: 60 },
 };
 
-const SMART_MODES = ['raptor', 'alarm', 'startle'];
+const SMART_MODES = ['wing_clap', 'shock_crack', 'raptor', 'alarm', 'startle'];
 
 /**
  * Picks the next sound mode to play.

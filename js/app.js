@@ -1,6 +1,7 @@
 import { IOSAudioBridge } from './ios-audio.js';
 import { BirdDeterrentEngine, SOUND_MODES, MODE_META } from './sound-engine.js';
 import { AntiHabituationScheduler, INTERVAL_PRESETS } from './scheduler.js';
+import { CustomAudioStore } from './custom-audio.js';
 
 const STORAGE_KEY = 'bird_deterrent_settings_v1';
 const HOLD_UNLOCK_MS = 1500;
@@ -8,6 +9,8 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * 52; // ~326.73
 
 const MODE_ORDER = [
   SOUND_MODES.SMART,
+  SOUND_MODES.WING_CLAP,
+  SOUND_MODES.SHOCK_CRACK,
   SOUND_MODES.RAPTOR,
   SOUND_MODES.ALARM,
   SOUND_MODES.STARTLE,
@@ -19,6 +22,7 @@ const DEFAULT_SETTINGS = {
   volume: 85, // 0..100
   preset: 'balanced',
   timerMinutes: 30,
+  windowBoost: true,
 };
 
 function loadSettings() {
@@ -38,7 +42,10 @@ function loadSettings() {
     const timerMinutes = Number.isFinite(Number(parsed.timerMinutes)) && Number(parsed.timerMinutes) >= 0
       ? Number(parsed.timerMinutes)
       : DEFAULT_SETTINGS.timerMinutes;
-    return { mode, volume, preset, timerMinutes };
+    const windowBoost = typeof parsed.windowBoost === 'boolean'
+      ? parsed.windowBoost
+      : DEFAULT_SETTINGS.windowBoost;
+    return { mode, volume, preset, timerMinutes, windowBoost };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -65,6 +72,10 @@ class BirdDeterrentApp {
     this.bridge = new IOSAudioBridge();
     this.engine = new BirdDeterrentEngine();
     this.engine.setVolume(this.settings.volume / 100);
+    this.engine.setWindowBoost(this.settings.windowBoost);
+    this.customStore = new CustomAudioStore();
+    this.customClipRecords = [];
+    this.customClipsSynced = false;
 
     this.manualBurstCount = 0;
     this.isFiring = false;
@@ -99,6 +110,7 @@ class BirdDeterrentApp {
     this.bindEvents();
     this.updateWakeLockUI(this.bridge.isWakeLockActive());
     this.updateTelemetry(this.scheduler.getState());
+    this.loadCustomClipList();
     this.startVisualizerLoop();
     this.registerServiceWorker();
   }
@@ -131,9 +143,17 @@ class BirdDeterrentApp {
 
       volumeSlider: document.getElementById('volumeSlider'),
       volumeValue: document.getElementById('volumeValue'),
+      windowBoostToggle: document.getElementById('windowBoostToggle'),
       presetHint: document.getElementById('presetHint'),
       presetGroup: document.getElementById('presetGroup'),
       timerGroup: document.getElementById('timerGroup'),
+
+      recordClipBtn: document.getElementById('recordClipBtn'),
+      recordClipLabel: document.getElementById('recordClipLabel'),
+      importClipBtn: document.getElementById('importClipBtn'),
+      importClipInput: document.getElementById('importClipInput'),
+      customAudioHint: document.getElementById('customAudioHint'),
+      customClipList: document.getElementById('customClipList'),
 
       dimOverlay: document.getElementById('dimOverlay'),
       dimStatusDot: document.getElementById('dimStatusDot'),
@@ -153,6 +173,11 @@ class BirdDeterrentApp {
     if (ctx) {
       this.engine.setContext(ctx);
       this.engine.setVolume(this.settings.volume / 100);
+      this.engine.setWindowBoost(this.settings.windowBoost);
+      if (!this.customClipsSynced) {
+        this.customClipsSynced = true;
+        this.syncCustomClipsToEngine();
+      }
     }
     return ctx;
   }
@@ -230,10 +255,15 @@ class BirdDeterrentApp {
     const activeMeta = MODE_META[this.settings.mode];
     this.el.activeModeBadge.textContent = activeMeta ? activeMeta.name : this.settings.mode;
 
-    // Volume
+    // Volume & Window Boost
     this.el.volumeSlider.value = String(this.settings.volume);
     this.el.volumeValue.textContent = `${this.settings.volume}%`;
     this.engine.setVolume(this.settings.volume / 100);
+    this.engine.setWindowBoost(this.settings.windowBoost);
+    if (this.el.windowBoostToggle) {
+      this.el.windowBoostToggle.classList.toggle('is-on', this.settings.windowBoost);
+      this.el.windowBoostToggle.setAttribute('aria-checked', String(this.settings.windowBoost));
+    }
 
     // Preset
     const presetButtons = this.el.presetGroup.querySelectorAll('.seg-btn');
@@ -307,6 +337,34 @@ class BirdDeterrentApp {
       saveSettings(this.settings);
     });
 
+    // Window-Penetration EQ toggle
+    if (this.el.windowBoostToggle) {
+      this.el.windowBoostToggle.addEventListener('click', () => {
+        this.settings.windowBoost = !this.settings.windowBoost;
+        saveSettings(this.settings);
+        this.applySettingsToUI();
+        this.showBanner(
+          this.settings.windowBoost ? '已開啟穿窗響度強化' : '已切換為標準音色',
+          1800
+        );
+      });
+    }
+
+    // Custom audio recording & import
+    if (this.el.recordClipBtn) {
+      this.el.recordClipBtn.addEventListener('click', () => this.handleRecordToggle());
+    }
+    if (this.el.importClipBtn && this.el.importClipInput) {
+      this.el.importClipBtn.addEventListener('click', () => {
+        this.unlockAudioSync();
+        this.el.importClipInput.click();
+      });
+      this.el.importClipInput.addEventListener('change', (event) => this.handleImportFile(event));
+    }
+    if (this.el.customClipList) {
+      this.el.customClipList.addEventListener('click', (event) => this.handleClipListClick(event));
+    }
+
     // Interval presets
     this.el.presetGroup.addEventListener('click', (event) => {
       const btn = event.target.closest('.seg-btn');
@@ -369,7 +427,7 @@ class BirdDeterrentApp {
       intensity: 1,
     });
     this.manualBurstCount += 1;
-    this.showBurstFeedback(result.mode, result.durationMs);
+    this.showBurstFeedback(result.mode, result.durationMs, result.clipName);
     this.updateTelemetry(this.scheduler.getState());
   }
 
@@ -395,13 +453,17 @@ class BirdDeterrentApp {
   }
 
   handleScheduledTrigger(resolvedMode, state) {
-    // Scheduler already picked a non-repeating mode when in 'smart',
-    // so play resolvedMode directly with randomization enabled.
-    const result = this.engine.playMode(resolvedMode, {
+    // In smart mode, pass 'smart' to engine when custom clips exist so real audio mixes in;
+    // otherwise play scheduler's non-repeating resolvedMode directly.
+    const modeToPlay =
+      state.mode === SOUND_MODES.SMART && this.engine.getCustomClips().length > 0
+        ? SOUND_MODES.SMART
+        : resolvedMode;
+    const result = this.engine.playMode(modeToPlay, {
       randomize: true,
       intensity: 1,
     });
-    this.showBurstFeedback(result.mode, result.durationMs);
+    this.showBurstFeedback(result.mode, result.durationMs, result.clipName);
     this.updateTelemetry(state);
     return result;
   }
@@ -418,12 +480,14 @@ class BirdDeterrentApp {
     }
   }
 
-  showBurstFeedback(resolvedMode, durationMs) {
+  showBurstFeedback(resolvedMode, durationMs, clipName = '') {
     this.lastPlayedMode = resolvedMode;
     this.isFiring = true;
 
     const meta = MODE_META[resolvedMode];
-    const modeName = meta ? meta.name : resolvedMode;
+    const modeName = resolvedMode === 'custom'
+      ? `真實音檔：${clipName || '自訂音效'}`
+      : (meta ? meta.name : resolvedMode);
     const displayMs = Math.max(700, Number(durationMs) || 900);
 
     this.el.manualBurstBtn.classList.add('is-firing');
@@ -721,13 +785,178 @@ class BirdDeterrentApp {
     requestAnimationFrame(draw);
   }
 
+  /* ---- Custom Real-Audio Recording & Import ---- */
+  setCustomHint(msg) {
+    if (this.el.customAudioHint) {
+      this.el.customAudioHint.textContent = msg || '';
+    }
+  }
+
+  async loadCustomClipList() {
+    try {
+      this.customClipRecords = await this.customStore.listClips();
+      this.renderCustomClipList();
+      if (this.bridge.getContext()) {
+        await this.syncCustomClipsToEngine();
+      }
+    } catch {
+      this.customClipRecords = [];
+      this.renderCustomClipList();
+    }
+  }
+
+  async syncCustomClipsToEngine() {
+    const ctx = this.bridge.getContext();
+    if (!ctx) return;
+    try {
+      const decoded = await this.customStore.decodeAllForEngine(ctx);
+      this.engine.setCustomClips(decoded);
+    } catch {
+      // Ignore decode failures
+    }
+  }
+
+  renderCustomClipList() {
+    const list = this.el.customClipList;
+    if (!list) return;
+    list.innerHTML = '';
+
+    if (!this.customClipRecords.length) {
+      const empty = document.createElement('div');
+      empty.className = 'clip-empty';
+      empty.textContent = '尚未有自訂音檔：錄一段「大力拍手」或匯入真實老鷹叫聲，即可自動混入防適應輪播';
+      list.appendChild(empty);
+      return;
+    }
+
+    for (const rec of this.customClipRecords) {
+      const item = document.createElement('div');
+      item.className = 'clip-item';
+
+      const meta = document.createElement('div');
+      meta.className = 'clip-meta';
+      const name = document.createElement('span');
+      name.className = 'clip-name';
+      name.textContent = rec.name;
+      const dur = document.createElement('span');
+      dur.className = 'clip-dur';
+      dur.textContent = rec.durationSec > 0 ? `${rec.durationSec.toFixed(1)} 秒 · 已離線儲存` : '已離線儲存';
+      meta.appendChild(name);
+      meta.appendChild(dur);
+
+      const actions = document.createElement('div');
+      actions.className = 'clip-actions';
+
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'clip-btn';
+      playBtn.dataset.action = 'play';
+      playBtn.dataset.id = rec.id;
+      playBtn.textContent = '▶ 試聽';
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'clip-btn clip-btn-del';
+      delBtn.dataset.action = 'delete';
+      delBtn.dataset.id = rec.id;
+      delBtn.textContent = '刪除';
+
+      actions.appendChild(playBtn);
+      actions.appendChild(delBtn);
+
+      item.appendChild(meta);
+      item.appendChild(actions);
+      list.appendChild(item);
+    }
+  }
+
+  async handleRecordToggle() {
+    this.unlockAudioSync();
+    if (this.customStore.isRecording()) {
+      this.customStore.stopRecording();
+      return;
+    }
+
+    this.setCustomHint('正在請求咪高峰權限…');
+    try {
+      this.el.recordClipBtn.classList.add('is-recording');
+      await this.customStore.startRecording({
+        maxSec: 6,
+        onTick: (rem) => {
+          this.el.recordClipLabel.textContent = `停止錄音（${rem}s）`;
+          this.setCustomHint('錄音中：請發出清脆巨響（例如用力拍手或敲鐵器）…');
+        },
+        onComplete: async (saved) => {
+          this.el.recordClipBtn.classList.remove('is-recording');
+          this.el.recordClipLabel.textContent = '🎙 錄製驚嚇聲（6秒）';
+          this.setCustomHint(`已儲存「${saved.name}」，將自動混入智能破免疫輪播！`);
+          await this.loadCustomClipList();
+          await this.syncCustomClipsToEngine();
+        },
+        onError: (err) => {
+          this.el.recordClipBtn.classList.remove('is-recording');
+          this.el.recordClipLabel.textContent = '🎙 錄製驚嚇聲（6秒）';
+          this.setCustomHint(err?.message || '錄音失敗，請確認已允許咪高峰權限');
+        },
+      });
+    } catch (err) {
+      this.el.recordClipBtn.classList.remove('is-recording');
+      this.el.recordClipLabel.textContent = '🎙 錄製驚嚇聲（6秒）';
+      this.setCustomHint(err?.message || '無法開啟咪高峰，請改用「匯入真實音檔」');
+    }
+  }
+
+  async handleImportFile(event) {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    event.target.value = '';
+
+    this.setCustomHint(`正在匯入「${file.name}」…`);
+    try {
+      const ctx = this.unlockAudioSync();
+      const saved = await this.customStore.importFile(file, ctx);
+      this.setCustomHint(`已匯入「${saved.name}」，將自動混入智能破免疫輪播！`);
+      await this.loadCustomClipList();
+      await this.syncCustomClipsToEngine();
+    } catch (err) {
+      this.setCustomHint(err?.message || '匯入音檔失敗');
+    }
+  }
+
+  async handleClipListClick(event) {
+    const btn = event.target.closest('button[data-action]');
+    if (!btn) return;
+    const { action, id } = btn.dataset;
+    if (!id) return;
+
+    if (action === 'play') {
+      this.unlockAudioSync();
+      if (!this.engine.getCustomClips().some((c) => c.id === id)) {
+        await this.syncCustomClipsToEngine();
+      }
+      const res = this.engine.playCustomClip(id, { randomize: false, intensity: 1 });
+      if (res.durationMs > 0) {
+        this.showBurstFeedback('custom', res.durationMs, res.clipName);
+      }
+    } else if (action === 'delete') {
+      await this.customStore.deleteClip(id);
+      this.setCustomHint('已刪除自訂音檔');
+      await this.loadCustomClipList();
+      await this.syncCustomClipsToEngine();
+    }
+  }
+
   /* ---- Service Worker Registration ---- */
   registerServiceWorker() {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
       return;
     }
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        if (typeof reg.update === 'function') {
+          reg.update().catch(() => {});
+        }
+      }).catch(() => {
         // Ignore registration errors on non-HTTPS LAN testing or file://
       });
     });
